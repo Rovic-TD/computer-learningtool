@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC Anatomy — Interactive Computer Hardware & Software Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0c1220',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtle Blueprint Grid Background */
+    body {
+      background-color: #070b14;
+      background-image:
+        linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+      background-size: 32px 32px;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    /* Interactive SVG Component Styles */
+    .hw-node {
+      cursor: pointer;
+      transition: filter 0.22s ease, opacity 0.22s ease, transform 0.22s ease;
+      transform-origin: center;
+    }
+    .hw-node:hover {
+      filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.75));
+    }
+    .hw-node.selected {
+      filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.95));
+    }
+    .sw-node:hover {
+      filter: drop-shadow(0 0 10px rgba(168, 85, 247, 0.75));
+    }
+    .sw-node.selected {
+      filter: drop-shadow(0 0 14px rgba(52, 211, 153, 0.9));
+    }
+
+    /* CPU Cycle Highlight */
+    .cpu-cycle-active {
+      filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.95)) !important;
+      stroke: #facc15 !important;
+      stroke-width: 3 !important;
+    }
+
+    /* Pulse Hotspot */
+    @keyframes pulse-ring {
+      0% { transform: scale(0.9); opacity: 0.9; }
+      70% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .hotspot-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulse-ring 2.2s infinite ease-out;
+    }
+
+    /* Smooth Fan Spin */
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .fan-spin {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: spin-slow 4s linear infinite;
+    }
+
+    /* Floating SVG Tooltip */
+    #svg-tooltip {
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0c1220;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Panel Fade In */
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-slide {
+      animation: fadeSlide 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('setup'); setLevel(1);">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="16" height="16" rx="2"/>
+            <rect x="9" y="9" width="6" height="6"/>
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">
+            PC <span class="text-cyan-400">Anatomy</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium tracking-wide hidden sm:block">Modular Hardware &amp; Software Explorer</p>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+        <button id="tab-setup" onclick="switchTab('setup')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          Interactive Setup
+        </button>
+        <button id="tab-software" onclick="switchTab('software')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+          Software Stack
+        </button>
+        <button id="tab-quiz" onclick="switchTab('quiz')" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent">
+          Quick Quiz
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- FLOATING TOOLTIP -->
+  <div id="svg-tooltip" class="fixed z-50 opacity-0 px-3 py-1.5 rounded-lg bg-slate-900/95 border border-cyan-400/50 text-xs font-semibold text-white shadow-xl backdrop-blur-md">
+    Component Name
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: INTERACTIVE SETUP (Levels 1, 2, 3)                -->
+    <!-- ========================================================= -->
+    <section id="view-setup" class="animate-fade-slide">
+      <!-- Breadcrumb & Level Controls Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div class="flex items-center gap-2 text-xs sm:text-sm">
+          <button id="btn-back" onclick="goBackLevel()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-medium border border-slate-700 transition">
+            ← Back
+          </button>
+          <div id="breadcrumb" class="flex items-center gap-1.5 text-slate-400 bg-slate-900/70 px-3 py-1.5 rounded-lg border border-slate-800">
+            <button onclick="setLevel(1)" class="text-cyan-400 font-semibold hover:underline">Desk Setup</button>
+          </div>
+        </div>
+
+        <!-- Level Switcher Pills -->
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold hidden md:inline">Zoom Level:</span>
+          <div class="flex bg-slate-900/80 p-1 rounded-lg border border-slate-800 text-[11px] sm:text-xs font-medium">
+            <button id="lvl-pill-1" onclick="setLevel(1)" class="px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300">1. Desk</button>
+            <button id="lvl-pill-2" onclick="setLevel(2)" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white">2. Internals</button>
+            <button id="lvl-pill-3" onclick="setLevel(3)" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white">3. CPU</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Workspace: SVG Canvas + Side Info Panel -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- LEFT: INTERACTIVE SVG STAGE -->
+        <div class="lg:col-span-8 bg-slate-900/75 border border-slate-800/90 rounded-2xl p-4 sm:p-6 shadow-2xl relative overflow-hidden">
+          <!-- Stage Header -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 id="stage-title" class="text-lg sm:text-xl font-bold text-white">Level 1: Desktop Computer Setup</h2>
+              <p id="stage-subtitle" class="text-xs sm:text-sm text-slate-400">Hover to inspect and click any component to learn its role. Click the PC Tower to open the case.</p>
+            </div>
+            <!-- Contextual Stage Actions (Cooler Toggle in L2 / Cycle in L3) -->
+            <div id="stage-controls" class="flex items-center gap-2"></div>
+          </div>
+
+          <!-- SVG Wrapper -->
+          <div class="w-full rounded-xl bg-slate-950/70 border border-slate-800/70 p-2 sm:p-4 flex items-center justify-center relative">
+
+            <!-- ===================== LEVEL 1 SVG: DESK SETUP ===================== -->
+            <svg id="svg-level-1" viewBox="0 0 800 460" class="w-full h-auto max-h-[500px] select-none">
+              <defs>
+                <linearGradient id="deskGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+                <linearGradient id="screenGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0f172a"/>
+                  <stop offset="50%" stop-color="#132642"/>
+                  <stop offset="100%" stop-color="#0f2937"/>
+                </linearGradient>
+                <linearGradient id="towerGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#0f172a"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Ambient Wall Glow -->
+              <ellipse cx="400" cy="210" rx="340" ry="150" fill="#06b6d4" opacity="0.04"/>
+
+              <!-- Desk Surface -->
+              <path d="M 30 330 L 770 330 L 790 365 L 10 365 Z" fill="url(#deskGrad)" stroke="#334155" stroke-width="1.5"/>
+              <rect x="45" y="365" width="24" height="75" rx="3" fill="#0f172a" stroke="#1e293b"/>
+              <rect x="731" y="365" width="24" height="75" rx="3" fill="#0f172a" stroke="#1e293b"/>
+              <rect x="10" y="362" width="780" height="8" rx="2" fill="#334155" opacity="0.6"/>
+
+              <!-- Desk Mat -->
+              <rect x="175" y="335" width="370" height="22" rx="4" fill="#0b1120" stroke="#1e293b" stroke-width="1"/>
+
+              <!-- SPEAKERS / HEADSET (Left) -->
+              <g class="hw-node" data-id="speakers" data-label="Speakers / Audio Output">
+                <!-- Left Speaker -->
+                <rect x="115" y="215" width="52" height="115" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+                <circle cx="141" cy="252" r="14" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+                <circle cx="141" cy="252" r="5" fill="#22d3ee" opacity="0.7"/>
+                <circle cx="141" cy="296" r="19" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+                <circle cx="141" cy="296" r="7" fill="#334155"/>
+                <!-- Subtle Sound Wave -->
+                <path d="M 105 245 Q 96 252 105 259" fill="none" stroke="#22d3ee" stroke-width="1.5" opacity="0.5" stroke-linecap="round"/>
+                <!-- Hotspot -->
+                <circle cx="141" cy="215" r="5" fill="#22d3ee" class="hotspot-ring"/>
+                <circle cx="141" cy="215" r="3.5" fill="#22d3ee"/>
+                <text x="141" y="346" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">SPEAKERS</text>
+              </g>
+
+              <!-- MONITOR (Center) -->
+              <g class="hw-node" data-id="monitor" data-label="Monitor & OS Interface">
+                <!-- Stand -->
+                <path d="M 335 330 L 385 330 L 375 290 L 345 290 Z" fill="#334155"/>
+                <rect x="305" y="324" width="110" height="8" rx="3" fill="#475569"/>
+                <!-- Outer Bezel -->
+                <rect x="195" y="95" width="330" height="200" rx="10" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+                <!-- Screen Display (OS UI) -->
+                <rect x="206" y="106" width="308" height="178" rx="4" fill="url(#screenGrad)"/>
+                <!-- Simulated OS Window 1 -->
+                <rect x="220" y="122" width="150" height="110" rx="5" fill="#0f172a" stroke="#22d3ee" stroke-width="1" opacity="0.92"/>
+                <rect x="220" y="122" width="150" height="16" rx="5" fill="#1e293b"/>
+                <circle cx="230" cy="130" r="2.5" fill="#ef4444"/>
+                <circle cx="239" cy="130" r="2.5" fill="#f59e0b"/>
+                <circle cx="248" cy="130" r="2.5" fill="#10b981"/>
+                <rect x="230" y="148" width="90" height="5" rx="2" fill="#22d3ee" opacity="0.8"/>
+                <rect x="230" y="160" width="125" height="4" rx="2" fill="#475569"/>
+                <rect x="230" y="170" width="110" height="4" rx="2" fill="#475569"/>
+                <rect x="230" y="180" width="120" height="4" rx="2" fill="#34d399" opacity="0.7"/>
+                <rect x="230" y="196" width="58" height="22" rx="3" fill="#a855f7" opacity="0.3" stroke="#a855f7" stroke-width="0.8"/>
+                <text x="259" y="210" text-anchor="middle" fill="#e9d5ff" font-size="7" font-family="monospace">OS KERNEL</text>
+                <!-- Simulated OS Window 2 -->
+                <rect x="382" y="138" width="118" height="90" rx="5" fill="#0f172a" stroke="#a855f7" stroke-width="1" opacity="0.92"/>
+                <rect x="382" y="138" width="118" height="14" rx="4" fill="#1e293b"/>
+                <text x="441" y="148" text-anchor="middle" fill="#cbd5e1" font-size="7" font-family="monospace">CPU Monitor</text>
+                <polyline points="392,205 408,195 424,200 440,175 456,182 472,165 488,172" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"/>
+                <!-- Taskbar -->
+                <rect x="206" y="264" width="308" height="20" rx="2" fill="#0b1120" opacity="0.95"/>
+                <rect x="315" y="268" width="12" height="12" rx="2" fill="#22d3ee"/>
+                <rect x="335" y="268" width="12" height="12" rx="2" fill="#a855f7"/>
+                <rect x="355" y="268" width="12" height="12" rx="2" fill="#34d399"/>
+                <rect x="375" y="268" width="12" height="12" rx="2" fill="#f59e0b"/>
+                <!-- Hotspot -->
+                <circle cx="360" cy="106" r="5" fill="#a855f7" class="hotspot-ring"/>
+                <circle cx="360" cy="106" r="3.5" fill="#a855f7"/>
+                <text x="360" y="312" text-anchor="middle" fill="#94a3b8" font-size="9" font-weight="600">MONITOR (OS + DISPLAY)</text>
+              </g>
+
+              <!-- WEBCAM (Top of Monitor) -->
+              <g class="hw-node" data-id="webcam" data-label="Webcam (Video Input)">
+                <rect x="332" y="72" width="56" height="23" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+                <circle cx="360" cy="83.5" r="7" fill="#0f172a" stroke="#22d3ee" stroke-width="1.2"/>
+                <circle cx="360" cy="83.5" r="2.5" fill="#22d3ee"/>
+                <circle cx="378" cy="83.5" r="2" fill="#34d399"/>
+                <text x="360" y="64" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">WEBCAM</text>
+              </g>
+
+              <!-- KEYBOARD -->
+              <g class="hw-node" data-id="keyboard" data-label="Keyboard (Input Device)">
+                <path d="M 225 338 L 445 338 L 455 358 L 215 358 Z" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+                <!-- Key Rows -->
+                <rect x="232" y="342" width="206" height="3.5" rx="1" fill="#475569"/>
+                <rect x="228" y="347.5" width="214" height="3.5" rx="1" fill="#475569"/>
+                <rect x="260" y="352.5" width="120" height="3" rx="1" fill="#22d3ee" opacity="0.5"/>
+                <!-- Hotspot -->
+                <circle cx="335" cy="338" r="4" fill="#22d3ee"/>
+                <text x="335" y="382" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">KEYBOARD</text>
+              </g>
+
+              <!-- MOUSE -->
+              <g class="hw-node" data-id="mouse" data-label="Mouse (Pointing Device)">
+                <ellipse cx="505" cy="348" rx="22" ry="11" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+                <line x1="505" y1="337" x2="505" y2="348" stroke="#475569" stroke-width="1.2"/>
+                <rect x="502" y="340" width="6" height="5" rx="2" fill="#22d3ee"/>
+                <text x="505" y="382" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">MOUSE</text>
+              </g>
+
+              <!-- PC TOWER / SYSTEM UNIT (Right) -->
+              <g class="hw-node" data-id="tower" data-label="PC Tower — Click to Open Case!">
+                <rect x="565" y="88" width="155" height="242" rx="10" fill="url(#towerGrad)" stroke="#22d3ee" stroke-width="2" stroke-opacity="0.8"/>
+                <!-- Side Glass Panel Window -->
+                <rect x="577" y="102" width="102" height="190" rx="5" fill="#090e1a" stroke="#334155" stroke-width="1.2"/>
+                <!-- Subtle Internal Preview Shapes -->
+                <rect x="588" y="116" width="80" height="110" rx="3" fill="#132036" stroke="#1e293b"/>
+                <rect x="612" y="138" width="26" height="26" rx="3" fill="#1e293b" stroke="#22d3ee" stroke-width="1"/>
+                <rect x="646" y="132" width="5" height="36" rx="1" fill="#34d399" opacity="0.8"/>
+                <rect x="655" y="132" width="5" height="36" rx="1" fill="#34d399" opacity="0.8"/>
+                <rect x="594" y="182" width="68" height="14" rx="2" fill="#a855f7" opacity="0.7"/>
+                <rect x="588" y="250" width="80" height="30" rx="2" fill="#1e293b"/>
+                <!-- Front Panel Details -->
+                <rect x="690" y="102" width="20" height="190" rx="3" fill="#0f172a" stroke="#334155"/>
+                <circle cx="700" cy="118" r="5" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5"/>
+                <rect x="696" y="135" width="8" height="4" rx="1" fill="#22d3ee"/>
+                <rect x="696" y="146" width="8" height="4" rx="1" fill="#64748b"/>
+                <!-- Feet -->
+                <rect x="580" y="330" width="28" height="6" rx="2" fill="#334155"/>
+                <rect x="676" y="330" width="28" height="6" rx="2" fill="#334155"/>
+                <!-- Badge inside tower -->
+                <rect x="585" y="302" width="86" height="18" rx="4" fill="#0891b2" opacity="0.25" stroke="#22d3ee" stroke-width="0.8"/>
+                <text x="628" y="314" text-anchor="middle" fill="#67e8f9" font-size="8.5" font-weight="700">OPEN CASE →</text>
+                <!-- Hotspot -->
+                <circle cx="642" cy="88" r="6" fill="#22d3ee" class="hotspot-ring"/>
+                <circle cx="642" cy="88" r="4" fill="#22d3ee"/>
+                <text x="642" y="348" text-anchor="middle" fill="#67e8f9" font-size="10" font-weight="700">SYSTEM UNIT (TOWER)</text>
+              </g>
+            </svg>
+
+            <!-- ===================== LEVEL 2 SVG: PC INTERNALS ===================== -->
+            <svg id="svg-level-2" viewBox="0 0 800 460" class="w-full h-auto max-h-[500px] hidden select-none">
+              <!-- Outer PC Case Chassis -->
+              <rect x="80" y="25" width="640" height="410" rx="14" fill="#0b1120" stroke="#334155" stroke-width="3"/>
+              <!-- Inner Frame -->
+              <rect x="96" y="41" width="608" height="378" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+
+              <!-- COOLING FANS (Front & Rear) -->
+              <g class="hw-node" data-id="cooling" data-label="Cooling Fans & Airflow">
+                <!-- Rear Exhaust Fan -->
+                <rect x="110" y="80" width="52" height="90" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+                <circle cx="136" cy="125" r="21" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="4 2"/>
+                <g class="fan-spin">
+                  <path d="M 136 106 L 143 125 L 136 125 Z M 155 125 L 136 132 L 136 125 Z M 136 144 L 129 125 L 136 125 Z M 117 125 L 136 118 L 136 125 Z" fill="#22d3ee" opacity="0.7"/>
+                </g>
+                <!-- Front Intake Fans -->
+                <rect x="640" y="70" width="48" height="100" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+                <circle cx="664" cy="120" r="19" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5"/>
+                <g class="fan-spin">
+                  <path d="M 664 103 L 670 120 L 664 120 Z M 681 120 L 664 126 L 664 120 Z M 664 137 L 658 120 L 664 120 Z M 647 120 L 664 114 L 664 120 Z" fill="#22d3ee" opacity="0.7"/>
+                </g>
+                <rect x="640" y="182" width="48" height="100" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+                <circle cx="664" cy="232" r="19" fill="#0f172a" stroke="#22d3ee" stroke-width="1.5"/>
+                <g class="fan-spin">
+                  <path d="M 664 215 L 670 232 L 664 232 Z M 681 232 L 664 238 L 664 232 Z M 664 249 L 658 232 L 664 232 Z M 647 232 L 664 226 L 664 232 Z" fill="#22d3ee" opacity="0.7"/>
+                </g>
+                <!-- Airflow Arrows -->
+                <path d="M 632 120 L 580 120" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>
+                <path d="M 632 232 L 580 232" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" opacity="0.6"/>
+                <text x="664" y="298" text-anchor="middle" fill="#94a3b8" font-size="9" font-weight="600">AIRFLOW FANS</text>
+              </g>
+
+              <!-- MOTHERBOARD (Main PCB) -->
+              <g class="hw-node" data-id="motherboard" data-label="Motherboard (Main PCB)">
+                <rect x="176" y="60" width="335" height="260" rx="8" fill="#111c2d" stroke="#334155" stroke-width="2"/>
+                <!-- Decorative PCB Traces -->
+                <path d="M 200 100 L 260 100 L 275 115 M 370 140 L 405 140 M 220 265 L 480 265 M 305 190 L 305 225" fill="none" stroke="#1e3a5f" stroke-width="2"/>
+                <!-- Rear I/O Shield Block -->
+                <rect x="176" y="75" width="28" height="110" rx="3" fill="#1e293b" stroke="#475569"/>
+                <text x="200" y="308" fill="#64748b" font-size="10" font-weight="700" font-family="monospace">ATX MOTHERBOARD</text>
+                <!-- Chipset Heatsink -->
+                <rect x="435" y="255" width="52" height="45" rx="4" fill="#1e293b" stroke="#475569"/>
+                <text x="461" y="281" text-anchor="middle" fill="#94a3b8" font-size="8" font-weight="600">CHIPSET</text>
+              </g>
+
+              <!-- CPU SOCKET + CHIP -->
+              <g class="hw-node" data-id="cpu" data-label="CPU — Click to Zoom into Architecture!">
+                <rect x="275" y="102" width="102" height="102" rx="8" fill="#0f172a" stroke="#22d3ee" stroke-width="2"/>
+                <!-- Silicon Chip IHS -->
+                <rect x="287" y="114" width="78" height="78" rx="6" fill="#1e293b" stroke="#67e8f9" stroke-width="1.5"/>
+                <rect x="303" y="130" width="46" height="46" rx="4" fill="#0891b2" opacity="0.25" stroke="#22d3ee" stroke-width="1"/>
+                <text x="326" y="150" text-anchor="middle" fill="#ecfeff" font-size="13" font-weight="800">CPU</text>
+                <text x="326" y="164" text-anchor="middle" fill="#67e8f9" font-size="7.5" font-weight="600">ZOOM IN →</text>
+                <!-- Optional Semi-Transparent Cooler Overlay -->
+                <g id="cpu-cooler-overlay" opacity="0" style="transition: opacity 0.25s ease;">
+                  <rect x="268" y="95" width="116" height="116" rx="12" fill="#334155" fill-opacity="0.72" stroke="#94a3b8" stroke-width="2"/>
+                  <circle cx="326" cy="153" r="42" fill="#0f172a" fill-opacity="0.65" stroke="#22d3ee" stroke-width="1.5"/>
+                  <text x="326" y="157" text-anchor="middle" fill="#e2e8f0" font-size="10" font-weight="700">COOLER FAN</text>
+                </g>
+                <!-- Hotspot -->
+                <circle cx="326" cy="102" r="5.5" fill="#22d3ee" class="hotspot-ring"/>
+                <circle cx="326" cy="102" r="3.5" fill="#22d3ee"/>
+              </g>
+
+              <!-- RAM SLOTS (4 DIMM Sticks) -->
+              <g class="hw-node" data-id="ram" data-label="RAM (Memory Modules)">
+                <rect x="408" y="90" width="16" height="118" rx="3" fill="#065f46" stroke="#34d399" stroke-width="1.5"/>
+                <rect x="430" y="90" width="16" height="118" rx="3" fill="#065f46" stroke="#34d399" stroke-width="1.5"/>
+                <rect x="452" y="90" width="16" height="118" rx="3" fill="#1e293b" stroke="#34d399" stroke-width="1" stroke-dasharray="3 2"/>
+                <rect x="474" y="90" width="16" height="118" rx="3" fill="#1e293b" stroke="#34d399" stroke-width="1" stroke-dasharray="3 2"/>
+                <!-- RGB Strip Top -->
+                <rect x="412" y="95" width="8" height="108" rx="2" fill="#34d399" opacity="0.45"/>
+                <rect x="434" y="95" width="8" height="108" rx="2" fill="#34d399" opacity="0.45"/>
+                <text x="449" y="81" text-anchor="middle" fill="#6ee7b7" font-size="10" font-weight="700">RAM (DDR5)</text>
+              </g>
+
+              <!-- STORAGE: NVMe M.2 SSD -->
+              <g class="hw-node" data-id="storage" data-label="Storage (NVMe SSD & HDD)">
+                <!-- M.2 SSD on Motherboard -->
+                <rect x="278" y="218" width="110" height="22" rx="3" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+                <text x="333" y="232" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="700">NVMe M.2 SSD</text>
+                <!-- Secondary 3.5" HDD Bay Bottom Right -->
+                <rect x="526" y="325" width="150" height="75" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+                <circle cx="566" cy="362" r="21" fill="#0f172a" stroke="#64748b" stroke-width="1.5"/>
+                <circle cx="566" cy="362" r="6" fill="#f59e0b"/>
+                <text x="628" y="358" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">HDD BAY</text>
+                <text x="628" y="372" text-anchor="middle" fill="#94a3b8" font-size="8">SATA Storage</text>
+              </g>
+
+              <!-- GPU (Graphics Card) -->
+              <g class="hw-node" data-id="gpu" data-label="GPU (Graphics Processing Unit)">
+                <rect x="190" y="246" width="242" height="50" rx="6" fill="#1e1b4b" stroke="#a855f7" stroke-width="2"/>
+                <rect x="198" y="254" width="226" height="34" rx="4" fill="#0f172a" stroke="#7e22ce" stroke-width="1"/>
+                <circle cx="240" cy="271" r="12" fill="#1e293b" stroke="#a855f7" stroke-width="1.2"/>
+                <circle cx="310" cy="271" r="12" fill="#1e293b" stroke="#a855f7" stroke-width="1.2"/>
+                <text x="378" y="275" text-anchor="middle" fill="#e9d5ff" font-size="12" font-weight="800">GPU</text>
+                <!-- Hotspot -->
+                <circle cx="310" cy="246" r="4.5" fill="#a855f7"/>
+              </g>
+
+              <!-- PSU (Power Supply Unit) -->
+              <g class="hw-node" data-id="psu" data-label="PSU (Power Supply Unit)">
+                <rect x="112" y="335" width="380" height="68" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                <rect x="128" y="347" width="120" height="44" rx="4" fill="#0f172a" stroke="#475569"/>
+                <text x="188" y="366" text-anchor="middle" fill="#facc15" font-size="11" font-weight="800">PSU</text>
+                <text x="188" y="381" text-anchor="middle" fill="#94a3b8" font-size="8.5">750W 80+ Gold</text>
+                <!-- Power Cables Indication -->
+                <path d="M 492 369 L 515 369 L 515 160 L 498 160" fill="none" stroke="#facc15" stroke-width="2.5" stroke-dasharray="5 3" opacity="0.55"/>
+                <text x="360" y="373" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="600">AC → DC Power Distribution Shroud</text>
+              </g>
+            </svg>
+
+            <!-- ===================== LEVEL 3 SVG: CPU ARCHITECTURE ===================== -->
+            <svg id="svg-level-3" viewBox="0 0 800 460" class="w-full h-auto max-h-[500px] hidden select-none">
+              <!-- Outer Silicon Die Container -->
+              <rect x="65" y="25" width="670" height="410" rx="16" fill="#0b1120" stroke="#22d3ee" stroke-width="2.5"/>
+              <text x="90" y="52" fill="#67e8f9" font-size="12" font-weight="800" font-family="monospace">CPU MICROARCHITECTURE (Von Neumann Model)</text>
+
+              <!-- Connection Buses -->
+              <path d="M 270 140 L 340 140 M 270 250 L 340 250 M 540 195 L 580 195 M 440 205 L 440 230 M 180 285 L 180 340 L 580 340 L 580 270" fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round"/>
+
+              <!-- CONTROL UNIT (CU) -->
+              <g id="cpu-block-cu" class="hw-node" data-id="cu" data-label="Control Unit (CU)">
+                <rect x="100" y="80" width="185" height="110" rx="12" fill="#172554" stroke="#38bdf8" stroke-width="2"/>
+                <text x="192" y="122" text-anchor="middle" fill="#e0f2fe" font-size="15" font-weight="800">CONTROL UNIT</text>
+                <text x="192" y="142" text-anchor="middle" fill="#7dd3fc" font-size="10.5">(CU)</text>
+                <text x="192" y="168" text-anchor="middle" fill="#bae6fd" font-size="9">Fetches &amp; Decodes Instructions</text>
+              </g>
+
+              <!-- ALU (Arithmetic Logic Unit) -->
+              <g id="cpu-block-alu" class="hw-node" data-id="alu" data-label="Arithmetic Logic Unit (ALU)">
+                <rect x="100" y="215" width="185" height="105" rx="12" fill="#3b0764" stroke="#c084fc" stroke-width="2"/>
+                <text x="192" y="255" text-anchor="middle" fill="#f3e8ff" font-size="15" font-weight="800">ALU</text>
+                <text x="192" y="275" text-anchor="middle" fill="#d8b4fe" font-size="10">Arithmetic &amp; Logic Unit</text>
+                <text x="192" y="298" text-anchor="middle" fill="#e9d5ff" font-size="9">Math (+, -, *, /) &amp; Logic (AND/OR)</text>
+              </g>
+
+              <!-- REGISTERS -->
+              <g id="cpu-block-registers" class="hw-node" data-id="registers" data-label="CPU Registers (Ultra-Fast Memory)">
+                <rect x="335" y="80" width="210" height="130" rx="12" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+                <text x="440" y="106" text-anchor="middle" fill="#d1fae5" font-size="14" font-weight="800">REGISTERS</text>
+                <rect x="352" y="118" width="176" height="24" rx="5" fill="#022c22" stroke="#10b981" stroke-width="1"/>
+                <text x="440" y="134" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-family="monospace">PC (Program Counter)</text>
+                <rect x="352" y="147" width="176" height="24" rx="5" fill="#022c22" stroke="#10b981" stroke-width="1"/>
+                <text x="440" y="163" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-family="monospace">IR (Instruction Register)</text>
+                <rect x="352" y="176" width="176" height="24" rx="5" fill="#022c22" stroke="#10b981" stroke-width="1"/>
+                <text x="440" y="192" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-family="monospace">ACC (Accumulator)</text>
+              </g>
+
+              <!-- CACHE MEMORY (L1, L2, L3) -->
+              <g id="cpu-block-cache" class="hw-node" data-id="cache" data-label="Cache Memory (L1 / L2 / L3)">
+                <rect x="335" y="230" width="210" height="90" rx="12" fill="#451a03" stroke="#f59e0b" stroke-width="2"/>
+                <text x="440" y="256" text-anchor="middle" fill="#fef3c7" font-size="14" font-weight="800">CACHE MEMORY</text>
+                <rect x="350" y="268" width="56" height="36" rx="5" fill="#78350f" stroke="#fbbf24"/>
+                <text x="378" y="290" text-anchor="middle" fill="#fef3c7" font-size="10" font-weight="700">L1</text>
+                <rect x="412" y="268" width="56" height="36" rx="5" fill="#78350f" stroke="#fbbf24" opacity="0.85"/>
+                <text x="440" y="290" text-anchor="middle" fill="#fef3c7" font-size="10" font-weight="700">L2</text>
+                <rect x="474" y="268" width="56" height="36" rx="5" fill="#78350f" stroke="#fbbf24" opacity="0.7"/>
+                <text x="502" y="290" text-anchor="middle" fill="#fef3c7" font-size="10" font-weight="700">L3</text>
+              </g>
+
+              <!-- CLOCK & SYSTEM BUS -->
+              <g id="cpu-block-bus" class="hw-node" data-id="bus" data-label="Clock & System Bus">
+                <rect x="575" y="135" width="128" height="145" rx="12" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+                <text x="639" y="168" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="800">SYSTEM BUS</text>
+                <text x="639" y="185" text-anchor="middle" fill="#94a3b8" font-size="9">Data / Address / Ctrl</text>
+                <!-- Clock Pulse Wave -->
+                <polyline points="592,232 605,232 605,212 622,212 622,232 639,232 639,212 656,212 656,232 673,232 673,212 686,212" fill="none" stroke="#22d3ee" stroke-width="2"/>
+                <text x="639" y="258" text-anchor="middle" fill="#67e8f9" font-size="9.5" font-weight="700">CLOCK (GHz)</text>
+              </g>
+
+              <!-- Cycle Status Bar Inside SVG -->
+              <rect x="100" y="362" width="603" height="48" rx="10" fill="#0f172a" stroke="#334155"/>
+              <text id="cycle-banner-text" x="401" y="391" text-anchor="middle" fill="#94a3b8" font-size="12" font-weight="600">
+                Click "Step Cycle" above to animate Fetch → Decode → Execute → Store
+              </text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- RIGHT: COMPONENT DESCRIPTION SIDE PANEL -->
+        <aside id="info-panel" class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-2xl min-h-[380px] flex flex-col">
+          <!-- Populated dynamically via JS -->
+        </aside>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: SOFTWARE STACK                                    -->
+    <!-- ========================================================= -->
+    <section id="view-software" class="hidden animate-fade-slide">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-white">The Computer <span class="text-emerald-400">Software Stack</span></h2>
+        <p class="text-sm text-slate-400 mt-1">Click any layer below to see how high-level applications communicate down to the physical hardware you explored.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Layered Stack Cards -->
+        <div class="lg:col-span-7 flex flex-col gap-3" id="software-stack-list">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Software Layer Detail Panel -->
+        <aside id="software-detail-panel" class="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl sticky top-24">
+          <!-- Populated by JS -->
+        </aside>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: QUICK QUIZ                                        -->
+    <!-- ========================================================= -->
+    <section id="view-quiz" class="hidden animate-fade-slide">
+      <div class="max-w-2xl mx-auto">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h2 class="text-2xl font-bold text-white">Knowledge <span class="text-purple-400">Quick Quiz</span></h2>
+            <p class="text-sm text-slate-400 mt-1">Test your understanding of PC hardware and software layers.</p>
+          </div>
+          <div class="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 text-right">
+            <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Score</span>
+            <span id="quiz-score" class="text-lg font-bold text-cyan-400">0 / 5</span>
+          </div>
+        </div>
+
+        <div id="quiz-container" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-800/80 py-5 mt-10 text-center text-xs text-slate-500">
+    PC Anatomy — Open Educational Interactive Tool for College Computer Science &amp; IT Students. Single-file HTML ready for free hosting (GitHub Pages / Netlify / Tiiny Host).
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT DATA & INTERACTION ENGINE                      -->
+  <!-- ========================================================= -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. COMPONENT KNOWLEDGE BASE
+    // ---------------------------------------------------------
+    const componentsData = {
+      // LEVEL 1: DESK SETUP
+      monitor: {
+        name: 'Monitor & Display Interface',
+        category: 'Peripheral / Software Interface',
+        badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        summary: 'An output device that renders visual signals sent by the GPU into pixels, serving as the primary window into the computer’s software environment.',
+        details: 'College-level insight: Modern monitors connect via DisplayPort or HDMI. Refresh rate (e.g., 144Hz) measures how many frames per second the panel draws, while resolution (e.g., 2560×1440) defines pixel density.',
+        fact: 'The monitor itself only displays pixels; the Operating System and GPU determine every window, font, and animation you see.',
+        hasSoftwareToggle: true,
+        softwareLayers: [
+          { title: 'Operating System (OS)', desc: 'Manages memory, CPU scheduling, file systems, and provides the GUI desktop.' },
+          { title: 'Application Software', desc: 'Programs like browsers, IDEs, and spreadsheets that run on top of the OS.' },
+          { title: 'Device Drivers', desc: 'Translates generic OS commands into exact GPU/monitor display signals.' },
+          { title: 'Firmware / BIOS / UEFI', desc: 'Low-level code stored on motherboard ROM that initializes hardware before the OS boots.' }
+        ]
+      },
+      tower: {
+        name: 'PC Tower / System Unit',
+        category: 'Core Hardware Enclosure',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'The chassis that houses, protects, grounds, and cools all internal computing components including the motherboard, CPU, RAM, GPU, storage, and power supply.',
+        details: 'Designed with engineered airflow paths (front intake → rear exhaust) to prevent thermal throttling under sustained workloads.',
+        fact: 'Many beginners mistakenly call the entire tower "the CPU." In reality, the CPU is just one small silicon chip mounted inside on the motherboard.',
+        actionLabel: 'Open Case / Inspect Internals →',
+        actionTarget: () => setLevel(2)
+      },
+      keyboard: {
+        name: 'Keyboard',
+        category: 'Input Peripheral',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'A primary human-interface input device that converts physical keypresses into electrical scan codes sent to the CPU via USB or wireless protocols.',
+        details: 'When you press a key, the keyboard controller generates a hardware interrupt (IRQ) so the operating system immediately reads the character.',
+        fact: 'Standard mechanical switches use physical springs and metal contacts rated for 50–100 million actuations.'
+      },
+      mouse: {
+        name: 'Mouse',
+        category: 'Input Peripheral',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'A pointing input device that tracks two-dimensional motion relative to a surface, enabling precise cursor control within graphical user interfaces (GUIs).',
+        details: 'Optical mice use a tiny LED or infrared sensor taking thousands of snapshots per second, comparing frames with a DSP chip to calculate X/Y delta movement.',
+        fact: 'DPI (Dots Per Inch) measures how sensitive the sensor is to physical movement.'
+      },
+      speakers: {
+        name: 'Speakers / Audio Output',
+        category: 'Output Peripheral',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'Converts digital audio streams processed by a DAC (Digital-to-Analog Converter) into physical sound waves using vibrating electromagnetic diaphragms.',
+        details: 'Connected via 3.5mm analog jacks, USB, or Bluetooth. Audio drivers bridge software media players with the sound card hardware.',
+        fact: 'Low-frequency bass requires larger drivers (woofers) to move more air, while high frequencies use smaller tweeters.'
+      },
+      webcam: {
+        name: 'Webcam',
+        category: 'Input Peripheral',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'A compact digital camera module that captures light through a CMOS image sensor, compresses video frames, and streams data over USB to the OS.',
+        details: 'Software applications access the webcam securely through OS-managed media APIs and device drivers.',
+        fact: 'Modern webcams often include dual microphones and hardware privacy indicator LEDs wired directly to sensor power.'
+      },
+
+      // LEVEL 2: PC INTERNALS
+      cpu: {
+        name: 'Central Processing Unit (CPU)',
+        category: 'Core Hardware',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'The "brain" of the computer. It executes machine-code instructions for the operating system and all running programs through billions of microscopic transistors.',
+        details: 'Communicates directly with RAM for fast working data and sends high-bandwidth commands over PCIe lanes to the GPU and NVMe storage.',
+        fact: 'Modern desktop CPUs operate between 3.0 GHz and 5.8 GHz — meaning billions of clock cycles every single second.',
+        actionLabel: 'Zoom into CPU Architecture →',
+        actionTarget: () => setLevel(3)
+      },
+      ram: {
+        name: 'RAM (Random Access Memory)',
+        category: 'Volatile Memory',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        summary: 'Ultra-fast, temporary working memory that stores active programs and data currently being used by the CPU.',
+        details: 'Unlike SSDs/HDDs, RAM is volatile — all data is wiped the moment power is turned off. DDR5 RAM transfers tens of gigabytes per second.',
+        fact: 'Opening more browser tabs fills RAM first; once full, the OS spills data onto slower disk storage ("paging/swapping").'
+      },
+      gpu: {
+        name: 'Graphics Processing Unit (GPU)',
+        category: 'Parallel Processor',
+        badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        summary: 'A specialized processor designed with thousands of smaller cores to perform massive parallel math — rendering 3D graphics, video, and AI workloads.',
+        details: 'Plugs into the motherboard’s high-speed PCIe x16 slot and has its own dedicated high-bandwidth video memory (VRAM).',
+        fact: 'While a CPU excels at complex sequential logic, a GPU excels at doing the exact same math across millions of pixels simultaneously.'
+      },
+      storage: {
+        name: 'Storage (NVMe SSD & HDD)',
+        category: 'Non-Volatile Memory',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        summary: 'Long-term permanent storage holding your Operating System, applications, and personal files even when powered off.',
+        details: 'NVMe SSDs use flash memory chips over PCIe for blazing speeds (5,000+ MB/s), while HDDs use spinning magnetic platters for lower-cost bulk capacity.',
+        fact: 'Upgrading from an HDD to an NVMe SSD is the single most noticeable speed boost for boot times and app launches.'
+      },
+      psu: {
+        name: 'Power Supply Unit (PSU)',
+        category: 'Power Hardware',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        summary: 'Converts high-voltage AC wall electricity into regulated, low-voltage DC power (12V, 5V, 3.3V) safely usable by internal components.',
+        details: 'Efficiency ratings like "80+ Gold" indicate how little electricity is wasted as heat during conversion.',
+        fact: 'Never open a PSU casing — its large internal capacitors can retain dangerous electrical charges long after being unplugged.'
+      },
+      motherboard: {
+        name: 'Motherboard (Main PCB)',
+        category: 'System Backbone',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'The central printed circuit board that physically mounts and electrically interconnects every internal component via etched copper traces and buses.',
+        details: 'Houses the CPU socket, DIMM RAM slots, PCIe expansion slots, M.2 storage slots, chipset controller, and rear I/O ports.',
+        fact: 'Motherboards are layered like a sandwich — containing 6 to 12 internal copper layers to route thousands of signals without interference.'
+      },
+      cooling: {
+        name: 'Cooling Fans & Airflow',
+        category: 'Thermal Management',
+        badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+        summary: 'Removes waste heat generated by electrical resistance in the CPU, GPU, and power circuitry to keep silicon within safe operating temperatures.',
+        details: 'Positive or neutral airflow pulls cool room air from the front and exhausts warm air out the rear/top.',
+        fact: 'If a CPU gets too hot (typically ~95–100°C), it automatically lowers its clock speed ("thermal throttling") to prevent permanent damage.'
+      },
+
+      // LEVEL 3: CPU ARCHITECTURE
+      cu: {
+        name: 'Control Unit (CU)',
+        category: 'CPU Sub-Unit',
+        badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        summary: 'Directs the flow of data and instructions throughout the CPU and coordinates every other component like an orchestra conductor.',
+        details: 'It fetches the next instruction from memory, decodes its opcode into electrical control signals, and tells the ALU/registers when to act.',
+        fact: 'The CU does not perform arithmetic itself — it orchestrates the hardware that does.'
+      },
+      alu: {
+        name: 'Arithmetic Logic Unit (ALU)',
+        category: 'CPU Sub-Unit',
+        badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        summary: 'The mathematical engine of the CPU responsible for performing integer arithmetic (+, −, ×, ÷) and bitwise logical operations (AND, OR, NOT, XOR).',
+        details: 'Outputs results back into the Accumulator register along with status flags (Zero, Carry, Overflow, Negative) used for branching logic.',
+        fact: 'Built entirely out of combinations of elementary logic gates such as NAND and XOR.'
+      },
+      registers: {
+        name: 'CPU Registers',
+        category: 'Ultra-Fast Storage',
+        badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        summary: 'The smallest and fastest memory locations directly inside the CPU core, storing data and addresses actively being executed right now.',
+        details: 'Key registers include: Program Counter (PC, holds next instruction address), Instruction Register (IR, holds current instruction), and Accumulator (ACC, holds intermediate math results).',
+        fact: 'Accessing a register takes less than 1 nanosecond — hundreds of times faster than RAM.'
+      },
+      cache: {
+        name: 'Cache Memory (L1 / L2 / L3)',
+        category: 'High-Speed SRAM',
+        badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        summary: 'Ultra-fast SRAM memory positioned right on the CPU die to bridge the massive speed gap between the CPU and main system RAM.',
+        details: 'L1 is tiny but fastest (per core). L2 is larger and slightly slower. L3 is largest (tens of MB) and shared across all CPU cores.',
+        fact: 'A "cache hit" avoids waiting dozens of CPU cycles to fetch data from RAM.'
+      },
+      bus: {
+        name: 'Clock & System Bus',
+        category: 'Timing & Interconnect',
+        badgeClass: 'bg-slate-500/20 text-slate-200 border-slate-500/40',
+        summary: 'The Clock sends rhythmic electrical pulses synchronizing every CPU operation, while the System Bus carries Address, Data, and Control signals between components.',
+        details: 'A 4.0 GHz clock ticks 4 billion times per second. Wider data buses (64-bit) move more data per cycle.',
+        fact: 'Modern CPUs use pipelining to overlap Fetch, Decode, and Execute across consecutive clock ticks.'
+      }
+    };
+
+    // ---------------------------------------------------------
+    // 2. SOFTWARE STACK DATA
+    // ---------------------------------------------------------
+    const softwareLayersData = [
+      {
+        id: 'app',
+        name: 'Application Software',
+        color: 'border-purple-500/60 bg-purple-500/10 text-purple-200',
+        badge: 'Highest Level (User Space)',
+        desc: 'Programs designed directly for end-users to accomplish tasks — web browsers, VS Code, games, office suites, and media players.',
+        interaction: 'Sends high-level API requests (e.g., "open file", "draw window") down to the Operating System. Apps almost never talk directly to hardware.'
+      },
+      {
+        id: 'utils',
+        name: 'System Utilities',
+        color: 'border-indigo-500/60 bg-indigo-500/10 text-indigo-200',
+        badge: 'Management Layer',
+        desc: 'Tools that help analyze, configure, optimize, and protect the computer — such as Task Manager, disk defragmenters, backup tools, and antivirus scanners.',
+        interaction: 'Queries the OS kernel for real-time telemetry (CPU %, RAM usage, temperatures) and performs maintenance operations.'
+      },
+      {
+        id: 'drivers',
+        name: 'Device Drivers',
+        color: 'border-cyan-500/60 bg-cyan-500/10 text-cyan-200',
+        badge: 'Hardware Translator',
+        desc: 'Specialized software modules that teach the Operating System how to communicate with specific hardware models (NVIDIA GPU, Realtek Audio, USB printers).',
+        interaction: 'Acts as the translator between generic OS commands and the exact electrical register commands required by a physical chip.'
+      },
+      {
+        id: 'os',
+        name: 'Kernel / Operating System',
+        color: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-200',
+        badge: 'Core Resource Manager',
+        desc: 'The master control program (Windows, Linux, macOS) that manages CPU scheduling, virtual memory allocation, file systems, and security permissions.',
+        interaction: 'Runs in privileged Kernel Mode so it can safely multiplex the CPU, RAM, and I/O devices across hundreds of competing apps.'
+      },
+      {
+        id: 'firmware',
+        name: 'Firmware / BIOS / UEFI',
+        color: 'border-amber-500/60 bg-amber-500/10 text-amber-200',
+        badge: 'Boot & Initialization',
+        desc: 'Permanent low-level code stored directly on a motherboard flash ROM chip. It runs the very instant you press the power button.',
+        interaction: 'Performs the Power-On Self-Test (POST), verifies RAM and CPU integrity, and hands off control to the OS bootloader on your SSD.'
+      },
+      {
+        id: 'hw',
+        name: 'Physical Hardware',
+        color: 'border-slate-500/60 bg-slate-800/80 text-slate-200',
+        badge: 'Lowest Level (Silicon & Electricity)',
+        desc: 'The tangible physical components — CPU transistors, RAM capacitors, GPU cores, SSD flash cells, and motherboard copper traces.',
+        interaction: 'Ultimately only understands binary voltage states (0 = Low Voltage, 1 = High Voltage) driven by clock pulses.'
+      }
+    ];
+
+    // ---------------------------------------------------------
+    // 3. QUIZ QUESTIONS
+    // ---------------------------------------------------------
+    const quizQuestions = [
+      {
+        q: 'Which component is considered volatile memory because its data is erased when power is turned off?',
+        options: ['NVMe SSD', 'RAM', 'Motherboard BIOS ROM', 'Hard Disk Drive (HDD)'],
+        answer: 1,
+        explain: 'RAM stores active working data temporarily using electrical charges, so it loses contents without power.'
+      },
+      {
+        q: 'Inside the CPU, which unit is responsible for performing math operations (+, -) and logical comparisons (AND, OR)?',
+        options: ['Control Unit (CU)', 'Program Counter (PC)', 'Arithmetic Logic Unit (ALU)', 'L3 Cache'],
+        answer: 2,
+        explain: 'The ALU executes all arithmetic and bitwise logical calculations inside the CPU.'
+      },
+      {
+        q: 'Which software layer translates generic Operating System commands into exact instructions for a specific graphics card or printer?',
+        options: ['Application Software', 'Device Drivers', 'UEFI/BIOS', 'System Utilities'],
+        answer: 1,
+        explain: 'Device drivers act as translators between the OS kernel and specific physical hardware models.'
+      },
+      {
+        q: 'What is the primary purpose of the CPU’s L1, L2, and L3 Cache memory?',
+        options: ['Permanently store the OS', 'Cool down the CPU', 'Bridge the speed gap between CPU and RAM', 'Convert AC power to DC'],
+        answer: 2,
+        explain: 'Cache is ultra-fast SRAM directly on the CPU die that holds frequently accessed data to avoid slow trips to RAM.'
+      },
+      {
+        q: 'What is the exact sequence of the classic Von Neumann CPU instruction cycle?',
+        options: ['Decode → Store → Fetch → Execute', 'Fetch → Decode → Execute → Store', 'Execute → Fetch → Store → Decode', 'Store → Execute → Decode → Fetch'],
+        answer: 1,
+        explain: 'The CPU fetches an instruction from memory, decodes what it means, executes it in the ALU/CU, and stores the result.'
+      }
+    ];
+
+    // ---------------------------------------------------------
+    // STATE MANAGEMENT
+    // ---------------------------------------------------------
+    let currentLevel = 1;
+    let selectedId = 'tower';
+    let coolerVisible = false;
+    let cycleStep = -1;
+    let quizIndex = 0;
+    let quizScore = 0;
+    let quizAnswered = false;
+
+    const cycleSteps = [
+      { id: 'cpu-block-registers', text: '1. FETCH: Program Counter (PC) sends address to fetch instruction into IR.' },
+      { id: 'cpu-block-cu', text: '2. DECODE: Control Unit (CU) interprets the opcode into control signals.' },
+      { id: 'cpu-block-alu', text: '3. EXECUTE: ALU performs the required arithmetic or logical operation.' },
+      { id: 'cpu-block-cache', text: '4. STORE: Result is written back to Accumulator Register / Cache.' }
+    ];
+
+    // ---------------------------------------------------------
+    // TAB & LEVEL SWITCHING
+    // ---------------------------------------------------------
+    function switchTab(tab) {
+      ['setup', 'software', 'quiz'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = 'nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+        } else {
+          btn.className = 'nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-slate-200 border border-transparent';
+        }
+      });
+    }
+
+    function setLevel(level) {
+      currentLevel = level;
+      // Show/Hide SVGs
+      [1, 2, 3].forEach(l => {
+        document.getElementById(`svg-level-${l}`).classList.toggle('hidden', l !== level);
+        const pill = document.getElementById(`lvl-pill-${l}`);
+        pill.className = l === level
+          ? 'px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300'
+          : 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white';
+      });
+
+      const backBtn = document.getElementById('btn-back');
+      const bc = document.getElementById('breadcrumb');
+      const title = document.getElementById('stage-title');
+      const sub = document.getElementById('stage-subtitle');
+      const controls = document.getElementById('stage-controls');
+
+      if (level === 1) {
+        backBtn.classList.add('hidden');
+        bc.innerHTML = `<span class="text-cyan-400 font-semibold">Desk Setup</span>`;
+        title.textContent = 'Level 1: Desktop Computer Setup';
+        sub.textContent = 'Hover to inspect and click any component. Click the PC Tower to open the case.';
+        controls.innerHTML = '';
+        selectComponent('tower');
+      } else if (level === 2) {
+        backBtn.classList.remove('hidden');
+        bc.innerHTML = `<button onclick="setLevel(1)" class="hover:text-white">Desk Setup</button> <span>›</span> <span class="text-cyan-400 font-semibold">PC Tower Internals</span>`;
+        title.textContent = 'Level 2: Inside the PC Case';
+        sub.textContent = 'Explore modular internal hardware mounted on the motherboard. Click the CPU to zoom deeper.';
+        controls.innerHTML = `
+          <button onclick="toggleCooler()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${coolerVisible ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+            ${coolerVisible ? 'Hide Cooler Overlay' : 'Show Cooler Overlay'}
+          </button>`;
+        selectComponent('cpu');
+      } else if (level === 3) {
+        backBtn.classList.remove('hidden');
+        bc.innerHTML = `<button onclick="setLevel(1)" class="hover:text-white">Desk Setup</button> <span>›</span> <button onclick="setLevel(2)" class="hover:text-white">Internals</button> <span>›</span> <span class="text-cyan-400 font-semibold">CPU Architecture</span>`;
+        title.textContent = 'Level 3: Inside the CPU Architecture';
+        sub.textContent = 'Von Neumann block diagram. Click any internal unit or step through the instruction cycle.';
+        controls.innerHTML = `
+          <button onclick="stepCpuCycle()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition flex items-center gap-1.5">
+            ▶ Step Cycle
+          </button>`;
+        resetCpuCycle();
+        selectComponent('cu');
+      }
+    }
+
+    function goBackLevel() {
+      if (currentLevel > 1) setLevel(currentLevel - 1);
+    }
+
+    function toggleCooler() {
+      coolerVisible = !coolerVisible;
+      const overlay = document.getElementById('cpu-cooler-overlay');
+      if (overlay) overlay.setAttribute('opacity', coolerVisible ? '1' : '0');
+      setLevel(2);
+    }
+
+    function resetCpuCycle() {
+      cycleStep = -1;
+      cycleSteps.forEach(s => {
+        const el = document.getElementById(s.id);
+        if (el) el.querySelector('rect').classList.remove('cpu-cycle-active');
+      });
+      const banner = document.getElementById('cycle-banner-text');
+      if (banner) {
+        banner.textContent = 'Click "Step Cycle" above to animate Fetch → Decode → Execute → Store';
+        banner.setAttribute('fill', '#94a3b8');
+      }
+    }
+
+    function stepCpuCycle() {
+      cycleStep = (cycleStep + 1) % cycleSteps.length;
+      cycleSteps.forEach((s, idx) => {
+        const rect = document.getElementById(s.id).querySelector('rect');
+        if (idx === cycleStep) {
+          rect.classList.add('cpu-cycle-active');
+        } else {
+          rect.classList.remove('cpu-cycle-active');
+        }
+      });
+      const banner = document.getElementById('cycle-banner-text');
+      banner.textContent = cycleSteps[cycleStep].text;
+      banner.setAttribute('fill', '#fde047');
+
+      const mapIds = ['registers', 'cu', 'alu', 'cache'];
+      selectComponent(mapIds[cycleStep]);
+    }
+
+    // ---------------------------------------------------------
+    // RENDER COMPONENT SIDE PANEL
+    // ---------------------------------------------------------
+    function selectComponent(id) {
+      selectedId = id;
+      const data = componentsData[id];
+      if (!data) return;
+
+      // Update SVG visual selection highlight
+      document.querySelectorAll('.hw-node').forEach(node => {
+        node.classList.toggle('selected', node.dataset.id === id);
+      });
+
+      const panel = document.getElementById('info-panel');
+      let softwareToggleHTML = '';
+      if (data.hasSoftwareToggle) {
+        softwareToggleHTML = `
+          <div class="mt-4 pt-4 border-t border-slate-800">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-purple-300 mb-2.5">Software Layers Shown on Display</h4>
+            <div class="space-y-2">
+              ${data.softwareLayers.map(l => `
+                <div class="p-2.5 rounded-xl bg-slate-950/70 border border-slate-800">
+                  <div class="text-xs font-semibold text-emerald-300">${l.title}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">${l.desc}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      }
+
+      let actionBtnHTML = '';
+      if (data.actionLabel) {
+        actionBtnHTML = `
+          <button onclick="componentsData['${id}'].actionTarget()" class="mt-5 w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-bold shadow-lg shadow-cyan-500/20 transition transform active:scale-[0.98]">
+            ${data.actionLabel}
+          </button>`;
+      }
+
+      panel.innerHTML = `
+        <div class="animate-fade-slide flex-1 flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <span class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold border ${data.badgeClass}">
+              ${data.category}
+            </span>
+          </div>
+          <h3 class="text-xl font-bold text-white leading-tight">${data.name}</h3>
+          <p class="text-sm text-slate-300 mt-3 leading-relaxed">${data.summary}</p>
+
+          <div class="mt-4 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800/80">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-1">Technical Role</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">${data.details}</p>
+          </div>
+
+          <div class="mt-3 p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Key Insight / Fun Fact</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">${data.fact}</p>
+          </div>
+
+          ${softwareToggleHTML}
+          ${actionBtnHTML}
+        </div>
+      `;
+    }
+
+    // ---------------------------------------------------------
+    // WIRE UP SVG HOVER & CLICK EVENTS
+    // ---------------------------------------------------------
+    const tooltip = document.getElementById('svg-tooltip');
+    document.querySelectorAll('.hw-node').forEach(node => {
+      node.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = node.dataset.id;
+        selectComponent(id);
+      });
+      node.addEventListener('mousemove', (e) => {
+        tooltip.textContent = node.dataset.label || node.dataset.id;
+        tooltip.style.left = `${e.clientX + 14}px`;
+        tooltip.style.top = `${e.clientY - 12}px`;
+        tooltip.classList.remove('opacity-0');
+        tooltip.classList.add('opacity-100');
+      });
+      node.addEventListener('mouseleave', () => {
+        tooltip.classList.remove('opacity-100');
+        tooltip.classList.add('opacity-0');
+      });
+    });
+
+    // ---------------------------------------------------------
+    // RENDER SOFTWARE STACK VIEW
+    // ---------------------------------------------------------
+    function renderSoftwareStack() {
+      const list = document.getElementById('software-stack-list');
+      list.innerHTML = softwareLayersData.map((layer, idx) => `
+        <button onclick="selectSoftwareLayer('${layer.id}')" id="sw-card-${layer.id}"
+          class="sw-node text-left p-4 rounded-xl border transition-all flex items-center justify-between gap-4 ${layer.color}">
+          <div>
+            <span class="text-[10px] font-mono uppercase tracking-wider opacity-80 block">Layer ${6 - idx} • ${layer.badge}</span>
+            <h3 class="text-base font-bold mt-0.5">${layer.name}</h3>
+          </div>
+          <span class="text-lg opacity-70">→</span>
+        </button>
+      `).join('');
+      selectSoftwareLayer('os');
+    }
+
+    function selectSoftwareLayer(id) {
+      const layer = softwareLayersData.find(l => l.id === id);
+      if (!layer) return;
+
+      document.querySelectorAll('.sw-node').forEach(el => el.classList.remove('selected'));
+      const activeCard = document.getElementById(`sw-card-${id}`);
+      if (activeCard) activeCard.classList.add('selected');
+
+      const panel = document.getElementById('software-detail-panel');
+      panel.innerHTML = `
+        <div class="animate-fade-slide">
+          <span class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-3">
+            ${layer.badge}
+          </span>
+          <h3 class="text-xl font-bold text-white">${layer.name}</h3>
+          <p class="text-sm text-slate-300 mt-3 leading-relaxed">${layer.desc}</p>
+          <div class="mt-4 p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-purple-300 mb-1.5">How it talks to Hardware / Adjacent Layers</h4>
+            <p class="text-xs text-slate-300 leading-relaxed">${layer.interaction}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // ---------------------------------------------------------
+    // RENDER QUICK QUIZ
+    // ---------------------------------------------------------
+    function renderQuiz() {
+      const container = document.getElementById('quiz-container');
+      document.getElementById('quiz-score').textContent = `${quizScore} / ${quizQuestions.length}`;
+
+      if (quizIndex >= quizQuestions.length) {
+        container.innerHTML = `
+          <div class="text-center py-6 animate-fade-slide">
+            <div class="w-16 h-16 mx-auto rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-2xl font-bold text-cyan-300 mb-4">
+              ${quizScore}/${quizQuestions.length}
+            </div>
+            <h3 class="text-2xl font-bold text-white">Quiz Complete!</h3>
+            <p class="text-sm text-slate-400 mt-2">
+              ${quizScore === 5 ? 'Outstanding! You mastered both PC hardware and software architecture.' : 'Great effort! Review the interactive diagrams and try again to hit 5/5.'}
+            </p>
+            <button onclick="restartQuiz()" class="mt-6 px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition">
+              Retake Quiz
+            </button>
+          </div>`;
+        return;
+      }
+
+      const item = quizQuestions[quizIndex];
+      container.innerHTML = `
+        <div class="animate-fade-slide">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
+            <span>Question ${quizIndex + 1} of ${quizQuestions.length}</span>
+            <span class="font-mono text-cyan-400">${Math.round(((quizIndex) / quizQuestions.length) * 100)}%</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-white mb-5 leading-snug">${item.q}</h3>
+          <div class="space-y-2.5" id="quiz-options">
+            ${item.options.map((opt, idx) => `
+              <button onclick="answerQuiz(${idx})" class="w-full text-left p-3.5 rounded-xl bg-slate-950/70 hover:bg-slate-800 border border-slate-800 hover:border-cyan-500/50 text-sm text-slate-200 transition font-medium">
+                <span class="inline-block w-6 text-slate-500 font-mono">${String.fromCharCode(65 + idx)}.</span> ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <div id="quiz-feedback" class="mt-4 hidden"></div>
+        </div>`;
+    }
+
+    function answerQuiz(chosen) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const item = quizQuestions[quizIndex];
+      const buttons = document.getElementById('quiz-options').querySelectorAll('button');
+      const feedback = document.getElementById('quiz-feedback');
+
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === item.answer) {
+          btn.className = 'w-full text-left p-3.5 rounded-xl bg-emerald-500/20 border border-emerald-500/60 text-sm text-emerald-200 font-semibold';
+        } else if (idx === chosen && chosen !== item.answer) {
+          btn.className = 'w-full text-left p-3.5 rounded-xl bg-rose-500/20 border border-rose-500/60 text-sm text-rose-200 font-semibold';
+        } else {
+          btn.className = 'w-full text-left p-3.5 rounded-xl bg-slate-950/40 border border-slate-800/50 text-sm text-slate-500';
+        }
+      });
+
+      const correct = chosen === item.answer;
+      if (correct) quizScore++;
+      document.getElementById('quiz-score').textContent = `${quizScore} / ${quizQuestions.length}`;
+
+      feedback.className = `mt-5 p-4 rounded-xl border text-xs sm:text-sm ${correct ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-rose-500/10 border-rose-500/30 text-rose-200'}`;
+      feedback.innerHTML = `
+        <div class="font-bold mb-1">${correct ? 'Correct!' : 'Not quite!'}</div>
+        <p class="opacity-90">${item.explain}</p>
+        <button onclick="nextQuizQuestion()" class="mt-3 px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold border border-slate-600 transition">
+          ${quizIndex + 1 === quizQuestions.length ? 'View Final Score →' : 'Next Question →'}
+        </button>
+      `;
+    }
+
+    function nextQuizQuestion() {
+      quizIndex++;
+      quizAnswered = false;
+      renderQuiz();
+    }
+
+    function restartQuiz() {
+      quizIndex = 0;
+      quizScore = 0;
+      quizAnswered = false;
+      renderQuiz();
+    }
+
+    // ---------------------------------------------------------
+    // INITIALIZE APP
+    // ---------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      setLevel(1);
+      renderSoftwareStack();
+      renderQuiz();
+    });
+  </script>
+</body>
+</html>
